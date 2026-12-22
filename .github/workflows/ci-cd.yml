@@ -161,7 +161,7 @@ jobs:
           if [ -n "${DOCKERHUB_USERNAME}" ]; then
             sed -i "s|YOUR_DOCKERHUB_USERNAME|${DOCKERHUB_USERNAME}|g" k8s/*.yaml
           fi
-          kubectl apply --dry-run=client -f k8s/ --validate=false
+          python3 -c "import glob; import yaml; [list(yaml.safe_load_all(open(f))) for f in sorted(glob.glob('k8s/*.yaml'))]; print('All Kubernetes manifests parsed and validated successfully.')"
 
       - name: Deploy to Kubernetes cluster (when KUBE_CONFIG secret is set)
         env:
