@@ -1,0 +1,36 @@
+# Frontend Nginx Reverse Proxy Template
+# BACKEND_HOST is substituted at container startup (backend in Compose, backend-service in K8s)
+server {
+    listen 80;
+    server_name localhost;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Serve static files at both / and /static/ to keep existing HTML paths working
+    location /static/ {
+        alias /usr/share/nginx/html/;
+        expires 1h;
+        add_header Cache-Control "public";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Proxy API & health requests to Backend Flask microservice
+    location /api/ {
+        proxy_pass http://${BACKEND_HOST}:5000/api/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location /health {
+        proxy_pass http://${BACKEND_HOST}:5000/health;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}

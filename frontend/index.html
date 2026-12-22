@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apex Sports Club - Member & Activity Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <header class="navbar">
+    <div class="nav-container">
+      <div class="logo">
+        <span class="logo-icon">🏆</span>
+        <span class="logo-text">Apex Sports Club</span>
+      </div>
+      <div class="nav-meta">
+        <div class="server-badge" id="serverInfo">
+          <span class="status-indicator" id="statusDot"></span>
+          <span id="hostLabel">Host: loading...</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero-banner">
+    <div class="hero-content">
+      <h1 id="pageTitle">Sports Club Registration & Match Directory</h1>
+      <p>Register players, schedule practice sessions, and track tournament participation in real time.</p>
+    </div>
+  </section>
+
+  <!-- Main Content Layout -->
+  <main class="content-wrapper">
+    <!-- Left Column: Registration Form -->
+    <section class="card form-card">
+      <div class="card-header">
+        <h2><span>⚡</span> Player Registration</h2>
+        <span class="subtext">Fill in the details to join a sports roster</span>
+      </div>
+
+      <div id="alertBox" class="alert-box"></div>
+
+      <form id="sportsForm" onsubmit="handleRegistration(event)">
+        <div class="form-group">
+          <label for="playerName">Full Name</label>
+          <input type="text" id="playerName" placeholder="e.g. Fahad Saeed" required>
+        </div>
+
+        <div class="form-group">
+          <label for="playerEmail">Email Address</label>
+          <input type="email" id="playerEmail" placeholder="e.g. fahad@example.com" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group half">
+            <label for="sportCategory">Sport</label>
+            <select id="sportCategory" required>
+              <option value="Football">⚽ Football</option>
+              <option value="Cricket" selected>🏏 Cricket</option>
+              <option value="Badminton">🏸 Badminton</option>
+              <option value="Basketball">🏀 Basketball</option>
+              <option value="Table Tennis">🏓 Table Tennis</option>
+              <option value="Tennis">🎾 Lawn Tennis</option>
+            </select>
+          </div>
+
+          <div class="form-group half">
+            <label for="skillLevel">Skill Level</label>
+            <select id="skillLevel" required>
+              <option value="Beginner">Beginner</option>
+              <option value="Intermediate" selected>Intermediate</option>
+              <option value="Advanced">Advanced / Pro</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="trainingSlot">Preferred Schedule / Slot</label>
+          <select id="trainingSlot" required>
+            <option value="Morning (07:00 AM - 09:00 AM)">Morning (07:00 AM - 09:00 AM)</option>
+            <option value="Evening (05:00 PM - 07:00 PM)" selected>Evening (05:00 PM - 07:00 PM)</option>
+            <option value="Night Floodlight (08:00 PM - 10:00 PM)">Night Floodlight (08:00 PM - 10:00 PM)</option>
+            <option value="Weekend Tournaments">Weekend Tournaments</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="additionalNotes">Special Notes / Medical / Team</label>
+          <input type="text" id="additionalNotes" placeholder="e.g. Right-hand batsman, needs kit">
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn btn-primary">
+          <span id="btnText">Register Player</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- Right Column: Registered Players Directory -->
+    <section class="card directory-card">
+      <div class="directory-header">
+        <div>
+          <h2><span>📋</span> Registered Members (<span id="memberCount">0</span>)</h2>
+        </div>
+        <button type="button" class="btn-refresh" onclick="loadPlayers()">Refresh</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" id="searchFilter" placeholder="Search by name or sport..." oninput="filterPlayers()">
+      </div>
+
+      <div class="players-list" id="playersList">
+        <div class="loading-state">Loading registered players...</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-container">
+      <p>&copy; 2026 Apex Sports Club &bull; Member Management Portal</p>
+      <div class="db-indicator">
+        Service Status: <span id="dbStatus">Online</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+# Section A (Task A2): Multi-Service 3-Tier Setup using Docker Compose
+# Services: frontend (Nginx), backend (Flask API), database (MongoDB)
+# Shared bridge network: sports_network | Persistent volume: mongo_data
+
+services:
+  database:
+    build:
+      context: ./database
+      dockerfile: Dockerfile
+    image: sports-database:latest
+    container_name: sports_database
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - sports_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: sports-backend:latest
+    container_name: sports_backend
+    ports:
+      - "5000:5000"
+    environment:
+      - MONGO_URI=mongodb://database:27017/devops_db
+      - PORT=5000
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - sports_network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: sports-frontend:latest
+    container_name: sports_frontend
+    ports:
+      - "8080:80"
+    environment:
+      - BACKEND_HOST=backend
+    depends_on:
+      - backend
+    networks:
+      - sports_network
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
+    name: mongo_data
+
+networks:
+  sports_network:
+    name: sports_network
+    driver: bridge

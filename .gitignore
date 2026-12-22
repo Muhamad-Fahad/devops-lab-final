@@ -1,0 +1,18 @@
+# Python & virtual environments
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local MongoDB data & mid-term backup
+data/
+SP23-BSE-115 (Devops Lab Mid)/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Temp test outputs
+selenium_test_error.png
+*.zip

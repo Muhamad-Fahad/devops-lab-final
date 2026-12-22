@@ -1,0 +1,184 @@
+# Section B: CI/CD Automation Pipeline (GitHub Actions)
+# Triggered on push and pull_request to main/master
+# Stages:
+#   1. Build (Frontend + Backend)
+#   2. Automated Tests (pytest + HTML/JS syntax check)
+#   3. Docker Image Build & Push to Docker Hub (on push)
+#   4. Kubernetes Manifest Validation & Deployment step
+
+name: CSC418 CI-CD Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+env:
+  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Stage 1: Build Stage (Frontend + Backend)
+  # ---------------------------------------------------------------------------
+  build:
+    name: "1. Build (Frontend & Backend)"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Verify backend syntax (compile check)
+        run: python -m py_compile backend/app.py
+
+      - name: Verify frontend build artifacts exist
+        run: |
+          test -f frontend/index.html
+          test -f frontend/css/style.css
+          test -f frontend/js/app.js
+          test -f frontend/nginx.conf.template
+          echo "Frontend build artifacts verified successfully."
+
+      - name: Verify Dockerfiles and Kubernetes manifests exist
+        run: |
+          test -f frontend/Dockerfile
+          test -f backend/Dockerfile
+          test -f database/Dockerfile
+          test -f docker-compose.yml
+          ls -la k8s/
+
+  # ---------------------------------------------------------------------------
+  # Stage 2: Automated Tests
+  # ---------------------------------------------------------------------------
+  test:
+    name: "2. Automated Tests"
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install backend & test dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run Backend API unit tests (pytest)
+        env:
+          PYTHONPATH: backend
+        run: pytest backend/tests/test_api.py -v
+
+  # ---------------------------------------------------------------------------
+  # Stage 3: Docker Image Build & Push to Docker Hub
+  # ---------------------------------------------------------------------------
+  docker-build-push:
+    name: "3. Docker Build & Push"
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        if: github.event_name == 'push' && env.DOCKERHUB_USERNAME != ''
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Determine image prefix
+        id: meta
+        run: |
+          if [ -n "${DOCKERHUB_USERNAME}" ]; then
+            echo "prefix=${DOCKERHUB_USERNAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "prefix=local" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build (and push on push event) Frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: ${{ github.event_name == 'push' && env.DOCKERHUB_USERNAME != '' }}
+          tags: |
+            ${{ steps.meta.outputs.prefix }}/apex-sports-frontend:latest
+            ${{ steps.meta.outputs.prefix }}/apex-sports-frontend:${{ github.sha }}
+
+      - name: Build (and push on push event) Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: ${{ github.event_name == 'push' && env.DOCKERHUB_USERNAME != '' }}
+          tags: |
+            ${{ steps.meta.outputs.prefix }}/apex-sports-backend:latest
+            ${{ steps.meta.outputs.prefix }}/apex-sports-backend:${{ github.sha }}
+
+      - name: Build (and push on push event) Database image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./database
+          file: ./database/Dockerfile
+          push: ${{ github.event_name == 'push' && env.DOCKERHUB_USERNAME != '' }}
+          tags: |
+            ${{ steps.meta.outputs.prefix }}/apex-sports-database:latest
+            ${{ steps.meta.outputs.prefix }}/apex-sports-database:${{ github.sha }}
+
+  # ---------------------------------------------------------------------------
+  # Stage 4: Deployment to Kubernetes (Staging / Cluster)
+  # ---------------------------------------------------------------------------
+  deploy:
+    name: "4. Deploy to Kubernetes"
+    runs-on: ubuntu-latest
+    needs: docker-build-push
+    if: github.event_name == 'push'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Render Kubernetes manifests with Docker Hub username
+        run: |
+          if [ -n "${DOCKERHUB_USERNAME}" ]; then
+            sed -i "s|YOUR_DOCKERHUB_USERNAME|${DOCKERHUB_USERNAME}|g" k8s/*.yaml
+          fi
+          kubectl apply --dry-run=client -f k8s/ --validate=false
+
+      - name: Deploy to Kubernetes cluster (when KUBE_CONFIG secret is set)
+        env:
+          KUBE_CONFIG_DATA: ${{ secrets.KUBE_CONFIG }}
+        run: |
+          if [ -n "$KUBE_CONFIG_DATA" ]; then
+            mkdir -p "$HOME/.kube"
+            echo "$KUBE_CONFIG_DATA" | base64 -d > "$HOME/.kube/config"
+            kubectl apply -f k8s/namespace.yaml
+            kubectl apply -f k8s/database.yaml
+            kubectl apply -f k8s/backend.yaml
+            kubectl apply -f k8s/frontend.yaml
+            kubectl rollout status deployment/database -n apex-sports --timeout=120s
+            kubectl rollout status deployment/backend -n apex-sports --timeout=120s
+            kubectl rollout status deployment/frontend -n apex-sports --timeout=120s
+            kubectl get pods,svc -n apex-sports
+          else
+            echo "No remote KUBE_CONFIG secret configured."
+            echo "Manifests validated for local Docker Desktop Kubernetes deployment (kubectl apply -f k8s/)."
+          fi
