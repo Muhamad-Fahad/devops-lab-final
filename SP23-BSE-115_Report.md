@@ -83,7 +83,7 @@ Kubernetes manifests are located in [`k8s/`](k8s/):
 - [`k8s/namespace.yaml`](k8s/namespace.yaml) — Creates `apex-sports` namespace.
 - [`k8s/database.yaml`](k8s/database.yaml) — `PersistentVolumeClaim` (`mongo-pvc`, 1Gi), `Deployment` (`database`), and `ClusterIP` `Service` (`database-service:27017`).
 - [`k8s/backend.yaml`](k8s/backend.yaml) — `ConfigMap` (`backend-config`), `Deployment` (`backend` with readiness/liveness probes on `/health`), and `ClusterIP` `Service` (`backend-service:5000`).
-- [`k8s/frontend.yaml`](k8s/frontend.yaml) — `ConfigMap` (`frontend-config` setting `BACKEND_HOST=backend-service`), `Deployment` (`frontend`), and **`NodePort` `Service`** (`frontend-service`) exposed at **`http://localhost:30080`**.
+- [`k8s/frontend.yaml`](k8s/frontend.yaml) — `ConfigMap` (`frontend-config` setting `BACKEND_HOST=backend-service`), `Deployment` (`frontend`), and **`LoadBalancer` `Service`** (`frontend-service`, `EXTERNAL-IP: 172.20.0.5`) exposed at **`http://localhost:8088`**.
 
 **Commands run:**
 ```bash
@@ -97,9 +97,9 @@ kubectl get svc -n apex-sports
 
 > **[INSERT SCREENSHOT 3: `kubectl get pods -n apex-sports` showing all 3 pods in `Running` state]**
 >
-> **[INSERT SCREENSHOT 4: `kubectl get svc -n apex-sports` showing `database-service`, `backend-service`, and `frontend-service` (NodePort `30080`)]**
+> **[INSERT SCREENSHOT 4: `kubectl get svc -n apex-sports` showing `database-service`, `backend-service`, and `frontend-service` (`LoadBalancer`, `8088:30080/TCP`)]**
 >
-> **[INSERT SCREENSHOT 5: Browser showing Apex Sports Club running at `http://localhost:30080` with database Online and player records loaded]**
+> **[INSERT SCREENSHOT 5: Browser showing Apex Sports Club running at `http://localhost:8088` with database Online and player records loaded]**
 
 ---
 
@@ -115,7 +115,7 @@ Automated test script: [`tests/selenium_tests.py`](tests/selenium_tests.py)
 
 **Command run:**
 ```bash
-python tests/selenium_tests.py http://localhost:30080
+python tests/selenium_tests.py http://localhost:8088
 ```
 
 > **[INSERT SCREENSHOT 6: Terminal output showing `RESULT: 4/4 TEST CASES PASSED` and/or `Screenshots/selenium_test_run.png`]**

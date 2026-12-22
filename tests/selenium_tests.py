@@ -32,6 +32,22 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import Select, WebDriverWait
 
 
+def _find_cached_chromedriver():
+    """Find an already-downloaded chromedriver binary to avoid slow network fetches."""
+    import glob
+    home = os.path.expanduser("~")
+    patterns = [
+        os.path.join(home, ".wdm", "drivers", "chromedriver", "**", "chromedriver.exe"),
+        os.path.join(home, ".wdm", "drivers", "chromedriver", "**", "chromedriver"),
+        os.path.join(home, ".cache", "selenium", "chromedriver", "**", "chromedriver.exe"),
+        os.path.join(home, ".cache", "selenium", "chromedriver", "**", "chromedriver"),
+    ]
+    matches = []
+    for pat in patterns:
+        matches.extend(glob.glob(pat, recursive=True))
+    return sorted(matches)[-1] if matches else None
+
+
 def create_driver(headless=False):
     chrome_options = Options()
     if headless:
@@ -40,12 +56,19 @@ def create_driver(headless=False):
     chrome_options.add_argument("--disable-dev-shm-usage")
     chrome_options.add_argument("--window-size=1280,900")
 
+    cached = _find_cached_chromedriver()
+    if cached:
+        try:
+            return webdriver.Chrome(service=Service(cached), options=chrome_options)
+        except Exception:
+            pass
+
     try:
+        return webdriver.Chrome(options=chrome_options)
+    except Exception:
         from webdriver_manager.chrome import ChromeDriverManager
         service = Service(ChromeDriverManager().install())
         return webdriver.Chrome(service=service, options=chrome_options)
-    except Exception:
-        return webdriver.Chrome(options=chrome_options)
 
 
 def run_test_suite(app_url="http://localhost:8080", headless=False):
